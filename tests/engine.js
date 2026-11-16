@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { suite } = require('./lib');
 const t = suite('engine');
 const ctx = {}; vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../js/engine.js'),'utf8')+'\nthis.E={readRequest,buildQueries,joinQueries,splitQueries,detailPreset,detailClean,detailName,DETAIL,DETAIL_KEYS,DETAIL_PRESETS,countyFor,countyQuery,parseCounty,countyRecClean,COUNTIES,quoteCalc,defaultServices,rankCands,parseOverpass,keepCand,candClean,buildQuery,critClean,ringStats,solutionsFor,defaultPlaybooks,SERVICE_FAMILIES};', ctx);
+vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../js/engine.js'),'utf8')+'\nthis.E={tileGrid,readRequest,buildQueries,joinQueries,splitQueries,detailPreset,detailClean,detailName,DETAIL,DETAIL_KEYS,DETAIL_PRESETS,countyFor,countyQuery,parseCounty,countyRecClean,COUNTIES,quoteCalc,defaultServices,rankCands,parseOverpass,keepCand,candClean,buildQuery,critClean,ringStats,solutionsFor,defaultPlaybooks,SERVICE_FAMILIES};', ctx);
 const E = ctx.E;
 
 /* defaults: no price is invented anywhere */
@@ -95,6 +95,16 @@ t.eq(hr.length, 2, 'the high-rise preset is also two requests'); t.ok(/building:
 t.ok(['hotel','apartments','hospital'].every(v=>new RegExp('\\["building"="'+v+'"\\]').test(bq[0].q)), 'every chosen kind is in the one buildings request');
 t.eq((bq[0].q.match(/\["building"="hotel"\]/g)||[]).length, 2, 'and each value is asked for once, as a way and as a relation');
 
+/* circles that cover a city's box */
+{
+  const box=[40.76,-81.42,40.84,-81.32], r=1609, g=E.tileGrid(box, r), R=6371000, rad=x=>x*Math.PI/180;
+  const dist=(a,b)=>{ const dl=rad(b.lat-a.lat), dn=rad(b.lon-a.lon), h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+  t.ok(g.length>=6 && g.length<=40, 'a city-sized box needs a handful of circles, not hundreds ('+g.length+')');
+  let worst=0; for(let i=0;i<=20;i++) for(let j=0;j<=20;j++){ const pt={lat:box[0]+(box[2]-box[0])*i/20, lon:box[1]+(box[3]-box[1])*j/20}; worst=Math.max(worst, Math.min(...g.map(c=>dist(c,pt)))); }
+  t.ok(worst<=r, 'every point of the box is inside a circle (farthest '+Math.round(worst)+' m of '+r+')');
+  t.eq(E.tileGrid([40.0,-81.0,40.001,-80.999], r).length, 1, 'a tiny box is one circle');
+  t.ok(E.tileGrid(box, r).every(c=>Number.isFinite(c.lat)&&Number.isFinite(c.lon)), 'every center is a real place');
+}
 /* a quote from the customer's request: suggestions only, each with the words it came from */
 {
   const sv = E.defaultServices(), R = x=>E.readRequest(x, sv), ids = r=>r.services.map(s=>s.id);

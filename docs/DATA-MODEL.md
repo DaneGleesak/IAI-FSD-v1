@@ -60,7 +60,7 @@ Rates default to `null`. **No price exists anywhere in the code.**
 
 ## Search results are not leads
 
-A map search produces *candidates* in `search.last`. A candidate becomes a property only when the owner taps **Add to pipeline** (`commitTemp()`): stage Identified, first event `init:true`, every number from the map is an estimate sourced "OpenStreetMap, <date>", owner and contacts blank.
+`search.last.city` (boolean, default false) marks a result made by the city search (`label` starts "City: ", `partial` reads like "7 of 12 circles"). A map search produces *candidates* in `search.last`. A candidate becomes a property only when the owner taps **Add to pipeline** (`commitTemp()`): stage Identified, first event `init:true`, every number from the map is an estimate sourced "OpenStreetMap, <date>", owner and contacts blank.
 
 ## Backup
 

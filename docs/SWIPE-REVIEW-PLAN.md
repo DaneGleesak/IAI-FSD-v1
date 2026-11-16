@@ -20,6 +20,7 @@ The card shows what the map says (outline, type, floors, size) and the ✨ reaso
 ## Next slices (each is a separate pull request the owner can test)
 
 ### Slice 2: search by county and by city
+- **Built (city, on the phone):** Map search → 🏙 *Search a whole city* (folded to one line so the map stays first). Type a city; the address search gives its box (shown first, the typed words only); the app cuts the box into 1-mile circles (`tileGrid`, same grid as the Mac mini sweep, at most 36 circles), shows the circle centers and the first request, then asks the building search one circle at a time about 8 seconds apart, then the airports once. A "wait" answer (429) or two failures in a row stop the run and keep what was found ("7 of 12 circles did not finish"); a Stop button does the same; a circle the server ran out of time on is skipped, not asked again. Only buildings inside the city's box are kept (so some just outside the city limits can show up), the best 400 are ranked, and the result is the same Review deck. The pin, radius and filters of the area search are not changed. `tests/city.js`. Not built: resuming a stopped city search (searching again asks every circle again); an exact city outline (it uses the box).
 - **Why it is different from the area search.** The area search asks the map for buildings near a pin. A county or city sweep asks for *many* more, so it needs a plan for size and speed.
 - **City:** the rep types a city; the app finds its boundary on the map and searches the buildings inside it in tiles, one after another, with a progress line ("tile 4 of 12") and a clear "stopped early, here is what was covered" note. Runs on the phone.
 - **County:** a county is too big for a phone in one go. Two ways, the owner picks:
@@ -46,4 +47,4 @@ The card shows what the map says (outline, type, floors, size) and the ✨ reaso
 ## Decisions for the owner
 1. ~~**Pipeline stage names.**~~ Decided: the app now uses the owner's funnel (Lead · Contacted · Meeting · Quote · Scheduled · Completed · Lost). Pursue starts a lead at Lead.
 2. **County sweep:** Mac mini overnight, or county parcel records on the phone, or both.
-3. **City sweep size:** which cities first, and how many buildings is "too many" for one sweep.
+3. **City sweep size:** the phone limit is 36 circles (about a 6 by 6 mile box). Which cities first, and is that limit right? A bigger city (Cleveland) is declined on the phone and points to the Mac mini.

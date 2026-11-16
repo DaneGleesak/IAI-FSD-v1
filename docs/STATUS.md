@@ -54,7 +54,8 @@ Legend: ✅ working and covered by a test · 🟡 working, partly simulated or l
   - **Planned (owner): Trellis** will transcribe calls so the app can understand each property better. Step 1 is attaching a transcript to the property's activity timeline (stored on the phone). Step 2 is a "what I heard" list the owner reviews (decision maker, timing, current vendor, objections, next step), each marked ✨ as a suggestion and added to the record only when the owner accepts it. Audio, if ever stored, goes in IndexedDB, never localStorage. A live link is a new outside host and needs the owner's approval first. Call-recording consent rules differ by state, so they should be checked before recording (this is not legal advice).
 - ⬜ Airspace/LAANC integration, weather window planning
 - ⬜ Multi-user accounts, cloud sync, team assignment
-- ⬜ Search by **county** and **city** feeding the same Review deck, obstacle flags, worth-it tiers (need the owner's own numbers) and imagery: [SWIPE-REVIEW-PLAN](SWIPE-REVIEW-PLAN.md)
+- **City search**: Map search → 🏙 *Search a whole city*. The city's box comes from the address search, then small circles are searched one after another (gentle: about 8 s apart, stops when a server says wait, Stop button, keeps what it found, max 36 circles) and the buildings go into the same Review deck. A city that is too big is declined and points to the Mac mini. `tests/city.js`. Live check on real servers still needed.
+- ⬜ Search by **county** (Mac mini sweep exists; phone version waits on the owner's choice), obstacle flags, worth-it tiers (need the owner's own numbers) and imagery: [SWIPE-REVIEW-PLAN](SWIPE-REVIEW-PLAN.md)
 - ⬜ Planned (owner): Mac mini lanes: sharing between reps, local AI for outreach, call transcription (`docs/MAC-MINI.md`); My Field Day home and quote-from-the-request (`docs/ROADMAP.md`)
 - ⬜ Customer-facing quote PDF, e-signature, invoicing
 - ⬜ Push notifications and calendar integration

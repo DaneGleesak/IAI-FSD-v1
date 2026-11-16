@@ -264,6 +264,16 @@ function splitQueries(text){
   for(let i=1;i<bits.length;i+=2){ const q=(bits[i+1]||'').trim(); if(q) out.push({label:bits[i], optional:bits[i]==='Airports', q}); }
   return out;
 }
+/* the circles that cover a box [south, west, north, east], each of radius r (m): the box is cut into squares whose
+   corners are all inside the circle drawn from their middle (side = 1.4 r). Same grid the Mac mini sweep uses. */
+function tileGrid(box, r){
+  const [s,w,n,e]=box, step=r*1.4, dLat=step/110574, out=[];
+  for(let lat=s+dLat/2; lat<n+dLat/2; lat+=dLat){
+    const dLon=step/(111320*Math.cos(lat*Math.PI/180));
+    for(let lon=w+dLon/2; lon<e+dLon/2; lon+=dLon) out.push({lat:Number(lat.toFixed(5)), lon:Number(lon.toFixed(5))});
+  }
+  return out;
+}
 /* the one-building query used when you research an address */
 function buildQueryAt(lat, lon){
   return '[out:json][timeout:20];\n(\n  way["building"](around:45,'+lat.toFixed(5)+','+lon.toFixed(5)+');\n  relation["building"](around:45,'+lat.toFixed(5)+','+lon.toFixed(5)+');\n)->.b;\n.b out geom;\nnwr["aeroway"~"^(aerodrome|heliport)$"](around:16000,'+lat.toFixed(5)+','+lon.toFixed(5)+');\nout center tags;';
