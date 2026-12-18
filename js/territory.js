@@ -24,13 +24,15 @@ let MSHOW=20;
 
 /* ---------- Map search ---------- */
 function paintSearch(body){
-  body.innerHTML='<div class="findbar"><input class="in" id="mAddr" maxlength="160" placeholder="Go to an address or place" autocomplete="off" enterkeyhint="go" aria-label="Address or place"><button class="btn" id="mGo">Go</button><button class="btn quiet" id="mRes" title="Find the building at this address and open its research">'+ic('search')+' Research</button></div>'+
+  body.innerHTML=cityCard()+'<div class="findbar"><input class="in" id="mAddr" maxlength="160" placeholder="Go to an address or place" autocomplete="off" enterkeyhint="go" aria-label="Address or place"><button class="btn" id="mGo">Go</button><button class="btn quiet" id="mRes" title="Find the building at this address and open its research">'+ic('search')+' Research</button></div>'+
     '<div class="map" id="mapHost" tabindex="0" role="application" aria-label="Map. Drag to move, pinch or scroll to zoom, tap to drop a pin. Arrow keys move, plus and minus zoom, Enter pins the middle."></div>'+
     '<section class="card" id="mapCtl"></section><div id="results"></div>';
   mapMount($('#mapHost',body)); MAP.rows=rowsNow(); MAP.onPin=()=>paintCtl(); MAP.onMark=r=>openCand(r.c,{band:r.band, why:r.why});
   if(state.map.pin && !state.map.view) mapFitTo(state.map.pin.lat, state.map.pin.lon, state.map.radius); else mapDraw();
   paintCtl(); paintResults();
   const inp=$('#mAddr',body);
+  $('#cityGo',body).addEventListener('click',()=>cityGo($('#cityIn',body).value));
+  $('#cityIn',body).addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); cityGo(e.target.value); } });
   $('#mGo',body).addEventListener('click',()=>addrGo(inp.value,false));
   $('#mRes',body).addEventListener('click',()=>addrGo(inp.value,true));
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); addrGo(inp.value,false); } });
@@ -65,49 +67,193 @@ function paintCtl(){
 }
 
 /* ---------- Search this area: the exact request first ---------- */
+/* One request to the building search, with manners (the public server asks for this):
+   - after a "too many requests" (429) that server is left alone for 30 seconds, and a new search says so instead of asking again;
+   - a gateway error (502/503/504) gets one more round after a short pause, never a rapid retry;
+   - the main server is asked first. The backup (owner-approved) is asked only when the main one is busy, down or silent;
+   - a server that says it ran out of time (the area is too big) is not asked again, here or at the backup. */
+const OVERPASS_URLS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+let OVERPASS_RETRY_MS=10000, OVERPASS_HOLD_MS=30000;
+const overpassHold={};      /* url -> time (ms) before which it is not asked again */
+let overpassVia='';         /* which host answered the last request */
+async function overpassPost(q){
+  overpassVia=''; let lastErr=null, rate=null;
+  for(let round=0;round<2;round++){
+    let gateway=false, asked=0;
+    for(const url of OVERPASS_URLS){
+      if((overpassHold[url]||0)>Date.now()) continue;
+      asked++;
+      try{
+        const j=await fetchJSON(url,{method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:'data='+encodeURIComponent(q), ms:60000});
+        /* the server answers 200 with a remark when it ran out of time: that is a failed part, not "nothing found" */
+        if(j && typeof j.remark==='string' && /timed out|out of memory|runtime error/i.test(j.remark)) throw new Error('SERVER-TIMEOUT '+j.remark.slice(0,60));
+        overpassVia=url; return j;
+      }catch(e){
+        lastErr=e; const m=String(e && e.message);
+        if(/SERVER-TIMEOUT/.test(m)) throw e;
+        if(/HTTP 429/.test(m)){ overpassHold[url]=Date.now()+OVERPASS_HOLD_MS; rate=e; }
+        else if(/HTTP (502|503|504)/.test(m)) gateway=true;
+      }
+    }
+    if(!asked){ const left=Math.max(0,Math.ceil((Math.min(...OVERPASS_URLS.map(u=>overpassHold[u]||0))-Date.now())/1000)); throw new Error('HOLD '+left); }
+    if(!(gateway && round===0)) break;     /* only a gateway error earns one more round */
+    await new Promise(r=>setTimeout(r,OVERPASS_RETRY_MS));
+  }
+  throw rate || lastErr || new Error('No answer');
+}
+function searchBtn(text){ const b=$('#cGo'); if(b){ b.disabled=!!text; if(text) b.textContent=text; } }
 async function runSearch(){
   const M=state.map, pin=M.pin; if(!pin){ toast('Tap the map to drop a pin first'); return; }
-  if(searchBusy) return;
-  const q=buildQuery(pin.lat, pin.lon, M.radius, M.crit);
-  confirmSend({title:'🔍 Search this area?', intro:'OpenStreetMap’s building data is searched for the place and filters below. Nothing else is sent.', hosts:[HOSTS.overpass],
+  if(searchBusy){ toast('A search is still running'); return; }
+  const parts=buildQueries(pin.lat, pin.lon, M.radius, M.crit), q=joinQueries(parts);
+  confirmSend({title:'🔍 Search this area?', intro:'OpenStreetMap’s building data is searched for the place and filters below, as '+parts.length+' gentle requests (the buildings, then airport distances). If the main server is busy, the backup server is asked instead. Nothing else is sent.', hosts:[HOSTS.overpass, HOSTS.overpass2],
     lines:['📍 Center '+pin.lat.toFixed(4)+', '+pin.lon.toFixed(4), '↔ Radius '+esc(radLabel(M.radius)), '🎯 '+esc(critText(M.crit))], payload:q, ok:'Search'}, async text=>{
-    searchBusy=true; const btn=$('#cGo'); if(btn){ btn.disabled=true; btn.textContent='Searching…'; }
+    searchBusy=true; const reqs=splitQueries(text), merged=[], seen=new Set(), failed=[]; let okBuild=0, lastErr=null, usedBackup=false;
     try{
-      const j=await fetchJSON('https://overpass-api.de/api/interpreter',{method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:'data='+encodeURIComponent(text)});
-      const parsed=parseOverpass(j), kept=parsed.items.filter(c=>keepCand(c,M.crit));
+      for(let i=0;i<reqs.length;i++){
+        searchBtn('Searching '+(i+1)+'/'+reqs.length+'…');
+        try{
+          const j=await overpassPost(reqs[i].q);
+          (j && Array.isArray(j.elements) ? j.elements : []).forEach(el=>{ const k=el.type+el.id; if(!seen.has(k)){ seen.add(k); merged.push(el); } });
+          if(!reqs[i].optional){ okBuild++; if(/private\.coffee/.test(overpassVia)) usedBackup=true; }
+        }catch(e){
+          lastErr=e; failed.push(reqs[i].optional ? 'Airport distances' : reqs[i].label);
+          if(!reqs[i].optional || /HTTP 429|HOLD/.test(String(e && e.message))) break;   /* a refused or failed search stops here: no more asking */
+        }
+      }
+      if(!okBuild){ searchBusy=false; toast('Search failed: '+netMsg(lastErr)); if(state.ui.tab==='map' && MAP) paintCtl(); return; }
+      const parsed=parseOverpass({elements:merged}), kept=parsed.items.filter(c=>keepCand(c,M.crit));
       const top=rankCands(kept,'balanced',pin,M.radius).slice(0,400).map(r=>r.c);
       const label=pin.label || (pin.lat.toFixed(3)+', '+pin.lon.toFixed(3));
-      state.search.last={ts:Date.now(), lat:pin.lat, lon:pin.lon, radius:M.radius, crit:critClean(M.crit), label, total:parsed.items.length, airports:parsed.air.slice(0,20), items:top.map(candClean).filter(Boolean)};
+      state.search.last={ts:Date.now(), lat:pin.lat, lon:pin.lon, radius:M.radius, crit:critClean(M.crit), label, total:parsed.items.length, airports:parsed.air.slice(0,20), items:top.map(candClean).filter(Boolean), partial:failed};
       state.search.runs.unshift({id:uid(), ts:Date.now(), label, lat:pin.lat, lon:pin.lon, radius:M.radius, crit:critClean(M.crit), found:parsed.items.length, kept:kept.length}); state.search.runs=state.search.runs.slice(0,30);
       state.ui.ctlOpen=kept.length===0; save(); searchBusy=false; MSHOW=20;
-      toast(kept.length ? '✓ '+plural(kept.length,'building')+' match, ranked' : 'Nothing matched. Try a wider radius or looser filters.');
+      toast(failed.length ? '⚠ Partly done: '+failed.join(', ')+' did not finish' : usedBackup ? '✓ Done with the backup server (its map data can be a little older): '+plural(kept.length,'building')+' match' : kept.length ? '✓ '+plural(kept.length,'building')+' match, ranked' : 'Nothing matched. Try a wider radius or looser filters.');
       if(state.ui.tab==='map' && state.ui.mapTab==='search' && MAP){ MAP.rows=rowsNow(); mapDraw(); paintCtl(); paintResults(); const r=$('#mapHost'); if(r&&kept.length) r.scrollIntoView({behavior:'smooth',block:'start'}); }
     }catch(e){
-      searchBusy=false; toast('Search failed: '+netMsg(e)); const b2=$('#cGo'); if(b2){ b2.disabled=false; b2.innerHTML=ic('search')+' Search this area'; }
+      searchBusy=false; toast('Search failed: '+netMsg(e)); if(state.ui.tab==='map' && MAP) paintCtl();
     }
   });
+}
+
+/* ---------- Search a whole city: its box from the address search, then small circles one after another ---------- */
+/* The same manners as one search, for each circle: one at a time, a few seconds apart, the main server first and the backup
+   only when it is busy. A "too many requests" (429) or a server on hold stops the run there and keeps what was found; two
+   failures in a row stop it too. A circle the server ran out of time on is skipped, not asked again. */
+const CITY_R=1609, CITY_MAX=36;
+let CITY_WAIT_MS=8000, cityStop=false, cityRunning=false;
+function cityCard(){
+  return '<details class="card cityd" id="cityCard"'+(cityRunning?' open':'')+'><summary>🏙 Search a whole city</summary><p class="muted sm">Type a city. The map is cut into small circles that are searched one after another, a few seconds apart (a few minutes in all), and every building goes into one list for Swipe through. It uses the filters below the map.</p>'+
+    '<div class="findbar"><input class="in" id="cityIn" maxlength="120" placeholder="City, state" autocomplete="off" enterkeyhint="go" aria-label="City"><button class="btn" id="cityGo">Search city</button></div>'+
+    '<p class="muted sm" id="cityStat" aria-live="polite"></p></details>';
+}
+function cityStat(t){ const b=$('#cityStat'); if(b) b.textContent=t||''; }
+function cityBtn(t){ const b=$('#cityGo'); if(b) b.textContent=t; }
+function cityPause(ms){ return new Promise(res=>{ const t0=Date.now(), iv=setInterval(()=>{ if(cityStop || Date.now()-t0>=ms){ clearInterval(iv); res(); } },100); }); }
+async function geocodeCity(q){
+  const j=await fetchJSON('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&featuretype=settlement&q='+encodeURIComponent(q),{ms:15000, referrerPolicy:'origin'});
+  return (Array.isArray(j) ? j : []).map(x=>{
+    const b=Array.isArray(x.boundingbox) ? x.boundingbox.map(Number) : [], box=[b[0],b[2],b[1],b[3]];   /* the address search gives south, north, west, east */
+    return {name:String(x.display_name||''), short:String(x.display_name||'').split(',').slice(0,2).join(',').trim(), box};
+  }).filter(x=>x.name && x.box.length===4 && x.box.every(Number.isFinite) && x.box[0]<x.box[2] && x.box[1]<x.box[3] && Math.abs(x.box[0])<=90 && Math.abs(x.box[2])<=90 && Math.abs(x.box[1])<=180 && Math.abs(x.box[3])<=180);
+}
+function cityGo(raw){
+  if(cityRunning){ cityStop=true; cityBtn('Stopping…'); return; }
+  const q=String(raw||'').trim(); if(q.length<3){ toast('Type a city first, like Canton, Ohio'); return; }
+  if(!state.settings.lookups.on){ toast('Turn on lookups in Settings first'); return; }
+  if(searchBusy){ toast('A search is still running'); return; }
+  confirmSend({title:'🏙 Find this city?', intro:'The address search finds the city on the map and gives its outline as a box. Nothing else is sent.', hosts:[HOSTS.nominatim], lines:[], payload:q, editable:true, ok:'Look up'}, async text=>{
+    toast('Looking it up…');
+    try{
+      const res=await geocodeCity(text);
+      if(!res.length){ toast('No city found. Try “City, State”. A whole county is too big for the phone: use the Mac mini scan.'); return; }
+      if(res.length===1){ cityPlan(res[0]); return; }
+      const d=openDlg('<h3>Which one?</h3><div id="pl"></div><div class="actions"><button class="btn quiet" data-act="dlg-close">Cancel</button></div>');
+      res.forEach(r=>{ const b=document.createElement('button'); b.className='prow'; b.innerHTML='<b>'+esc(r.short||r.name)+'</b><small>'+esc(r.name)+'</small>'; b.addEventListener('click',()=>{ closeDlg(); cityPlan(r); }); $('#pl',d).appendChild(b); });
+    }catch(e){ toast('The address search failed: '+netMsg(e)); }
+  });
+}
+function cityPlan(r){
+  const crit=critClean(state.map.crit), box=r.box, centers=tileGrid(box, CITY_R), n=centers.length;
+  if(n>CITY_MAX){
+    openDlg('<h3>That is too big for the phone</h3><p class="muted">'+esc(r.short||r.name)+' needs '+n+' circles, and the limit here is '+CITY_MAX+'. A long search would lean on a free public server. Try a smaller city, or use the Mac mini scan (it can sweep a whole county overnight) and bring the file in under Scan file.</p><div class="actions"><button class="btn" data-act="dlg-close">OK</button></div>'); return;
+  }
+  const mid={lat:(box[0]+box[2])/2, lon:(box[1]+box[3])/2}, span=Math.round(Math.max((box[2]-box[0])*110574, (box[3]-box[1])*111320*Math.cos(mid.lat*Math.PI/180))/2);
+  const secs=Math.round(CITY_WAIT_MS/1000), mins=Math.max(1,Math.round(n*(secs+4)/60));
+  const payload='// The building search is asked once for each circle below (radius '+CITY_R+' m), one at a time. Only the center changes.\n'+
+    centers.map((c,i)=>'// circle '+(i+1)+': '+c.lat.toFixed(5)+', '+c.lon.toFixed(5)).join('\n')+'\n// ---- the request for circle 1 ----\n'+buildQueries(centers[0].lat, centers[0].lon, CITY_R, crit)[0].q;
+  confirmSend({title:'🏙 Search '+(r.short||'this city')+'?',
+    intro:'OpenStreetMap’s building data is searched for the filters below, in '+n+' small circles that cover the city, one after another about '+secs+' seconds apart (roughly '+mins+(mins===1?' minute':' minutes')+'), then the airport distances once. If the main server is busy, the backup is asked instead. If a server asks us to slow down, the search stops there and keeps what it found. Nothing else is sent.',
+    hosts:[HOSTS.overpass, HOSTS.overpass2], lines:['🏙 '+esc(r.short||r.name), '⭕ '+plural(n,'circle')+' of '+esc(radLabel(CITY_R)), '🎯 '+esc(critText(crit)), '🗺 It covers the box around the city, so buildings just outside the city limits can show up too.'], payload, ok:'Search city'},
+    ()=>cityRun({short:r.short||r.name, box, centers, mid, span, crit}));
+}
+async function cityRun(P){
+  if(searchBusy) return;
+  searchBusy=true; cityRunning=true; cityStop=false; cityBtn('Stop');
+  const N=P.centers.length, merged=[], seen=new Set(), add=j=>(j && Array.isArray(j.elements) ? j.elements : []).forEach(el=>{ const k=el.type+el.id; if(!seen.has(k)){ seen.add(k); merged.push(el); } });
+  let done=0, fails=0, why='', lastErr=null, usedBackup=false, airFailed=false;
+  try{
+    for(let i=0;i<N;i++){
+      if(cityStop){ why='stop'; break; }
+      cityStat('Circle '+(i+1)+' of '+N+' · '+plural(seen.size,'building')+' so far. Tap Stop to keep what is found.');
+      try{
+        const j=await overpassPost(buildQueries(P.centers[i].lat, P.centers[i].lon, CITY_R, P.crit)[0].q);
+        done++; fails=0; if(/private\.coffee/.test(overpassVia)) usedBackup=true; add(j);
+      }catch(e){
+        lastErr=e; const m=String(e && e.message);
+        if(/HTTP 429|HOLD/.test(m)){ why='busy'; break; }
+        if(!/SERVER-TIMEOUT/.test(m) && ++fails>=2){ why='down'; break; }
+      }
+      if(i<N-1) await cityPause(CITY_WAIT_MS);
+    }
+    if(!done){ toast('City search failed: '+(why==='stop' ? 'stopped before anything was searched' : netMsg(lastErr))); return; }
+    if(!why){
+      cityStat('Airport distances…'); await cityPause(CITY_WAIT_MS);
+      if(cityStop) why='stop';
+      else{ try{ add(await overpassPost(buildQueries(P.mid.lat, P.mid.lon, P.span, P.crit)[1].q)); }catch(e){ airFailed=true; } }
+    }
+    const parsed=parseOverpass({elements:merged}), inBox=c=>c.lat>=P.box[0] && c.lat<=P.box[2] && c.lon>=P.box[1] && c.lon<=P.box[3];
+    const here=parsed.items.filter(inBox), kept=here.filter(c=>keepCand(c,P.crit));
+    const top=rankCands(kept,'balanced',P.mid,P.span).slice(0,400).map(r=>r.c), notDone=N-done, radius=Math.round(num(P.span,200,32000,1609)), label=str('City: '+P.short,80);
+    const partial=[]; if(notDone) partial.push(notDone+' of '+N+' circles'); if(airFailed) partial.push('Airport distances');
+    state.search.last={ts:Date.now(), lat:P.mid.lat, lon:P.mid.lon, radius, crit:critClean(P.crit), label, total:here.length, airports:parsed.air.slice(0,20), items:top.map(candClean).filter(Boolean), partial, city:true};
+    state.search.runs.unshift({id:uid(), ts:Date.now(), label, lat:P.mid.lat, lon:P.mid.lon, radius, crit:critClean(P.crit), found:here.length, kept:kept.length}); state.search.runs=state.search.runs.slice(0,30);
+    save(); MSHOW=20;
+    const kn=plural(kept.length,'building'), cap=kept.length>400 ? ' Showing the best 400.' : '';
+    toast(why==='busy' ? '⚠ Stopped at circle '+(done+1)+' of '+N+': the server asked us to wait. Kept '+kn+' from the '+done+' circles searched.' :
+          why==='down' ? '⚠ Stopped: the building search stopped answering. Kept '+kn+' from '+done+' of '+N+' circles.' :
+          why==='stop' ? 'Stopped. Kept '+kn+' from '+done+' of '+N+' circles.' :
+          notDone ? '⚠ Partly done: '+notDone+' of '+N+' circles did not finish. '+kn+' match.'+cap :
+          usedBackup ? '✓ City searched, partly with the backup server (its map data can be a little older): '+kn+' match.'+cap : '✓ City searched: '+kn+' match, ranked.'+cap);
+    if(state.ui.tab==='map' && state.ui.mapTab==='search' && MAP){ MAP.rows=rowsNow(); mapFitTo(P.mid.lat, P.mid.lon, radius); paintResults(); }
+  }catch(e){ toast('City search failed: '+netMsg(e)); }
+  finally{ searchBusy=false; cityRunning=false; cityStop=false; cityBtn('Search city'); cityStat(''); }
 }
 
 /* ---------- the ranked results ---------- */
 function paintResults(){
   const box=$('#results'); if(!box) return; const L=state.search.last;
   if(!L){ box.innerHTML='<div class="empty">No search yet. Drop a pin, choose how far and what to look for, then search. The buildings come back here, most worth reaching first.</div>'; return; }
-  const rows=rowsNow(), nb=b=>rows.filter(r=>r.band===b).length;
+  const rows=rowsNow(), nb=b=>rows.filter(r=>r.band===b).length, S=state.settings.show, waiting=reviewDeck().length;
   box.innerHTML='<section class="card"><div class="row-between"><h3>'+plural(rows.length,'Property','Properties')+' found</h3><small class="muted">'+esc(whenLabel(L.ts))+'</small></div>'+
-    '<div class="bandsum"><span class="bpill b-High">'+nb('High')+' High</span><span class="bpill b-Medium">'+nb('Medium')+' Medium</span><span class="bpill b-Lower">'+nb('Lower')+' Lower</span></div>'+
-    '<p class="muted sm">'+esc(L.label)+' · '+esc(radLabel(L.radius))+' · '+plural(L.total,'building')+' on the map, '+L.items.length+' match ('+esc(critText(L.crit))+'). ✨ The order is a suggestion from what the map says. Confirm floors, size and type on site.</p>'+
-    '<div class="lab">Rank by</div><div class="chips scroll" id="lens">'+Object.keys(LENS).map(k=>'<button class="chip'+(state.map.lens===k?' on':'')+'" data-v="'+k+'">'+esc(LENS[k].label)+'</button>').join('')+'</div></section>'+
+    (S.summary
+      ? '<div class="bandsum"><span class="bpill b-High">'+nb('High')+' High</span><span class="bpill b-Medium">'+nb('Medium')+' Medium</span><span class="bpill b-Lower">'+nb('Lower')+' Lower</span></div>'+
+        '<p class="muted sm">'+esc(L.label)+' · '+esc(radLabel(L.radius))+' · '+plural(L.total,'building')+' on the map, '+L.items.length+' match ('+esc(critText(L.crit))+'). ✨ The order is a suggestion from what the map says. Confirm floors, size and type on site.</p>'+
+        '<div class="lab">Rank by</div><div class="chips scroll" id="lens">'+Object.keys(LENS).map(k=>'<button class="chip'+(state.map.lens===k?' on':'')+'" data-v="'+k+'">'+esc(LENS[k].label)+'</button>').join('')+'</div>'
+      : '<p class="muted sm">'+esc(L.label)+' · '+esc(radLabel(L.radius))+'. ✨ Best first, a suggestion from the map. Confirm on site.</p>')+
+    '<div class="btnrow2 rv"><button class="btn" data-act="review-open"'+(waiting?'':' disabled')+'>Swipe through ('+waiting+')</button>'+detailChip()+'</div></section>'+
+    (L.partial && L.partial.length ? '<div class="card warn" id="partialNote"><p class="sm"><b>Not everything was searched.</b> '+esc(L.partial.join(', '))+' did not finish, so some buildings may be missing. '+(L.city ? 'Search the city again to try once more (every circle is asked again, so give the server a minute first).' : 'Tap Search again to try those parts.')+'</p></div>' : '')+
     (rows.length<8 && !L.crit.unknownLevels ? '<div class="card soft" id="fewHint"><p class="sm">Only buildings with a floor count on the map are shown, and many commercial buildings have none. Tap “Change filters”, turn on “Include buildings with no floor count”, then search again to see them.</p></div>' : '')+
     '<h3 class="sect">Prospects in radius</h3>'+rows.slice(0,MSHOW).map(candCard).join('')+(rows.length>MSHOW?'<button class="btn quiet wide" data-act="more-results">Show more ('+(rows.length-MSHOW)+' left)</button>':'');
   $$('#lens [data-v]',box).forEach(b=>b.addEventListener('click',()=>{ state.map.lens=b.dataset.v; save(); if(MAP){ MAP.rows=rowsNow(); mapDraw(); } paintResults(); }));
 }
 ACT['more-results']=()=>{ MSHOW+=20; paintResults(); };
 function candCard(r){
-  const c=r.c, cat=CATS[c.cat]||CATS.mixed, info=[cat.label, c.levels?plural(c.levels,'floor'):'floors unknown', c.sqft?fmt(c.sqft)+' sq ft':''].filter(Boolean).join(' · ');
+  const c=r.c, S=state.settings.show, cat=CATS[c.cat]||CATS.mixed, info=[cat.label, c.levels?plural(c.levels,'floor'):'floors unknown', c.sqft?fmt(c.sqft)+' sq ft':''].filter(Boolean).join(' · ');
   return '<article class="rcard" data-act="cand-open" data-id="'+esc(c.id)+'" tabindex="0" role="button" aria-label="Research '+esc(c.name||c.addr||'building')+'">'+
-    '<div class="rk b-'+r.band+'">'+r.rank+'</div><div class="rc-main"><h3>'+esc(c.name||c.addr||'Building at '+c.lat.toFixed(4)+', '+c.lon.toFixed(4))+'</h3><p>'+esc(c.addr||'No street address on the map')+'</p>'+
-    '<div class="lc-chips"><span class="chip-s">'+esc(info)+'</span>'+bandPill(r.band)+(r.lead?'<span class="chip-s ok">'+ic('check','tiny')+' In pipeline</span>':'')+'</div>'+
-    '<p class="why1">✨ '+esc(r.why.slice(0,3).join(' · '))+'</p></div>'+
+    '<div class="rk b-'+r.band+'">'+r.rank+'</div><div class="rc-main"><h3>'+esc(c.name||c.addr||'Building at '+c.lat.toFixed(4)+', '+c.lon.toFixed(4))+'</h3>'+(S.addr?'<p>'+esc(c.addr||'No street address on the map')+'</p>':'')+
+    '<div class="lc-chips">'+(S.facts?'<span class="chip-s">'+esc(info)+'</span>':'')+(S.band?bandPill(r.band):'')+(r.lead?'<span class="chip-s ok">'+ic('check','tiny')+' In pipeline</span>':'')+'</div>'+
+    (S.why?'<p class="why1">✨ '+esc(r.why.slice(0,3).join(' · '))+'</p>':'')+'</div>'+
     '<div class="rc-acts"><button class="btn-s" data-act="cand-open" data-id="'+esc(c.id)+'">Research property</button>'+(r.lead?'':'<button class="btn-s prim" data-act="cand-add" data-id="'+esc(c.id)+'">'+ic('plus')+'Add</button>')+'</div></article>';
 }
 function candRow(id){ return rowsNow().find(r=>r.c.id===id)||null; }
@@ -116,7 +262,10 @@ document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.
 ACT['cand-add']=el=>{
   const r=candRow(el.dataset.id); if(!r) return; if(r.lead){ toast('Already in your pipeline'); return; }
   const l=leadFromCand(r.c,{band:r.band, why:r.why, offer:state.map.offer}); state.properties.unshift(l); save();
-  toast('✓ '+leadName(l)+' added to your pipeline',{undo:()=>{ deleteLead(l.id); if(MAP) MAP.rows=rowsNow(); mapDraw(); paintResults(); }});
+  const action={}; rememberLead(action,l);
+  toast('✓ '+leadName(l)+' added to your pipeline',{undo:()=>{
+    if(!leadFresh(findLead(l.id),action)){ toast('Lead kept because it changed'); return; }
+    deleteLead(l.id); if(MAP) MAP.rows=rowsNow(); mapDraw(); paintResults(); }});
   if(MAP){ MAP.rows=rowsNow(); mapDraw(); } paintResults();
 };
 
@@ -193,7 +342,7 @@ function addrGo(raw, research, o){
   if(!state.settings.lookups.on){ toast('Turn on lookups in Settings first'); return; }
   confirmSend({title: research ? '🔎 Research this address?' : '📍 Find this place?',
     intro: research ? 'The address search finds the place, then the building search looks for the building at that spot.' : 'The address search finds the place on the map.',
-    hosts: research ? [HOSTS.nominatim, HOSTS.overpass] : [HOSTS.nominatim], lines:[], payload:q, editable:true, ok:'Search'}, async text=>{
+    hosts: research ? [HOSTS.nominatim, HOSTS.overpass, HOSTS.overpass2] : [HOSTS.nominatim], lines:[], payload:q, editable:true, ok:'Search'}, async text=>{
     toast('Looking it up…');
     try{
       const res=await geocode(text);
@@ -215,7 +364,7 @@ async function researchAt(pl, o){
   o=o||{}; toast('Finding the building…');
   let cand=null;
   try{
-    const j=await fetchJSON('https://overpass-api.de/api/interpreter',{method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'}, body:'data='+encodeURIComponent(buildQueryAt(pl.lat,pl.lon))});
+    const j=await overpassPost(buildQueryAt(pl.lat,pl.lon));
     const parsed=parseOverpass(j,{keepGeom:true});
     const inside=parsed.items.filter(c=>c._g && pointInRing(c._g, pl.lat, pl.lon)).sort((a,b)=>b.sqft-a.sqft)[0];
     cand = inside || parsed.items.map(c=>({c, d:dist(c.lat,c.lon,pl.lat,pl.lon)})).filter(x=>x.d<=60).sort((a,b)=>a.d-b.d).map(x=>x.c)[0] || null;
