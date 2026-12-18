@@ -66,7 +66,10 @@ const MAX_DECISIONS=2500;
 function cleanDecision(x){
   if(!x || typeof x!=='object') return null; const c=candClean(x.cand); if(!c) return null;
   const d=REVIEW_CHOICES.some(r=>r[0]===x.d) ? x.d : null; if(!d) return null;
-  return {id:c.id, d, ts:Number(x.ts)||0, reason:str(x.reason,60), leadId:str(x.leadId,40), cand:c};
+  const prev=x.previous;
+  const previous=prev && ['investigate','pass'].includes(prev.d)
+    ? {d:prev.d,ts:Number(prev.ts)||0,reason:str(prev.reason,60)} : undefined;
+  return {id:c.id, d, previous, ts:Number(x.ts)||0, reason:str(x.reason,60), leadId:str(x.leadId,40), cand:c};
 }
 function cleanLead(x){
   if(!x || typeof x!=='object' || !x.id) return null;

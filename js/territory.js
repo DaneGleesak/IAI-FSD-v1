@@ -262,7 +262,10 @@ document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.
 ACT['cand-add']=el=>{
   const r=candRow(el.dataset.id); if(!r) return; if(r.lead){ toast('Already in your pipeline'); return; }
   const l=leadFromCand(r.c,{band:r.band, why:r.why, offer:state.map.offer}); state.properties.unshift(l); save();
-  toast('✓ '+leadName(l)+' added to your pipeline',{undo:()=>{ deleteLead(l.id); if(MAP) MAP.rows=rowsNow(); mapDraw(); paintResults(); }});
+  const action={}; rememberLead(action,l);
+  toast('✓ '+leadName(l)+' added to your pipeline',{undo:()=>{
+    if(!leadFresh(findLead(l.id),action)){ toast('Lead kept because it changed'); return; }
+    deleteLead(l.id); if(MAP) MAP.rows=rowsNow(); mapDraw(); paintResults(); }});
   if(MAP){ MAP.rows=rowsNow(); mapDraw(); } paintResults();
 };
 

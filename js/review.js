@@ -15,20 +15,29 @@ function reviewDeck(){
 const candName=c=>c.name||c.addr||('Building at '+c.lat.toFixed(4)+', '+c.lon.toFixed(4));
 const reducedMotion=()=>!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* a lead made by a swipe can be taken back only while nothing has been done to it */
-function leadFresh(l){
-  return !!l && l.stage==='Lead' && !l.notes.length && !l.tasks.length && !l.quotes.length && !l.fileIds.length && l.estValue==null && l.contacts.length<=1 && l.events.length<=2;
+// Only the original object in this session can authorize deletion.
+// Imported or reloaded records have no trusted creation snapshot.
+const undoLeads=new WeakMap();
+function rememberLead(action,l){
+  undoLeads.set(action,{lead:l, snapshot:JSON.stringify(l)});
+}
+function leadFresh(l,action){
+  const saved=undoLeads.get(action);
+  return !!l && saved?.lead===l && !state.route.ids.includes(l.id) &&
+    saved.snapshot===JSON.stringify(l);
 }
 
 function reviewDecide(id, d){
   const row=rowsNow().find(x=>x.c.id===id), prior=decisionOf(id), c=row?row.c:(prior?prior.cand:null);
   if(!c || !REVIEW_CHOICES.some(x=>x[0]===d)) return null;
   const rec={id:c.id, d, ts:Date.now(), reason:'', leadId:'', cand:c};
+  if(prior && prior.d!=='pursue') rec.previous={d:prior.d,ts:prior.ts,reason:prior.reason};
   if(d==='pursue'){
     let l=leadIndex().get(c.id)||null;
     if(!l){
       l=leadFromCand(c,{band:row?row.band:'', why:row?row.why:[], offer:state.map.offer});
       logEvent(l,{type:'update', text:'Chosen in Review: Pursue'});
-      state.properties.unshift(l); rec.leadId=l.id;
+      state.properties.unshift(l); rec.leadId=l.id; rememberLead(rec,l);
     }
   }
   state.review.decisions=[rec].concat(state.review.decisions.filter(x=>x.id!==id)).slice(0,MAX_DECISIONS);
@@ -36,13 +45,14 @@ function reviewDecide(id, d){
 }
 /* put things back as they were before a decision; returns what to tell the rep */
 function reviewUndo(rec, prior){
-  const cur=decisionOf(rec.id); if(!cur || cur.ts!==rec.ts) return 'Already changed';
+  const cur=decisionOf(rec.id); if(cur!==rec) return 'Already changed';
   state.review.decisions=state.review.decisions.filter(x=>x.id!==rec.id);
+  if(!prior && rec.previous) prior={...rec.previous,id:rec.id,cand:rec.cand,leadId:''};
   if(prior) state.review.decisions=state.review.decisions.concat([prior]).sort((a,b)=>b.ts-a.ts);
   let msg='Undone';
   if(rec.leadId){
     const l=findLead(rec.leadId);
-    if(l && leadFresh(l)) deleteLead(rec.leadId);
+    if(l && leadFresh(l,rec)) deleteLead(rec.leadId);
     else if(l) msg='Undone. The lead stays because you have already worked on it';
   }
   save(); return msg;
