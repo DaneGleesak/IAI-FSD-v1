@@ -6,7 +6,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,
 button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:left}
 h1,h2,p{margin:0}h1{font-size:28px;line-height:1.12;letter-spacing:-.022em}h2{font-size:24px;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}button:active,a:active{opacity:.72}[hidden]{display:none!important}
-#file{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}.wait{padding:120px 16px;text-align:center;color:var(--soft)}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
+#file{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}iframe{display:none!important}.wait{padding:120px 16px;text-align:center;color:var(--soft)}.soft{color:var(--soft)}.num{font-variant-numeric:tabular-nums}
 .wrap{max-width:520px;margin:0 auto;padding-left:16px;padding-right:16px}
 header{position:sticky;top:0;z-index:30;background:var(--card);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
 .bar{display:flex;align-items:center;gap:10px;height:54px}.bar b{flex:1;font-size:20px;letter-spacing:-.02em}

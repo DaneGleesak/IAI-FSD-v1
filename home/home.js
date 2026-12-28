@@ -124,5 +124,8 @@
   /* When Claude puts up a new build, the phone says so. */
   function look() { fetch('version.json', { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) { if (v && v.build > BUILD) toast('Build ' + v.build + ' is ready. Tap Refresh at the bottom.'); }).catch(function () {}); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (!sheet) draw(); look(); } });
+  /* This page has no frames of its own. Netlify adds one to preview links; it is blocked, so clear its empty box away. */
+  function frames() { Array.prototype.forEach.call(document.querySelectorAll('iframe'), function (f) { f.remove(); }); }
+  document.addEventListener('DOMContentLoaded', frames); window.addEventListener('load', frames);
   draw(); look();
 })();
