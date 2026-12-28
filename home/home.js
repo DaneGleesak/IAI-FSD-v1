@@ -1,9 +1,9 @@
-/* IAI Home, build 3: a map with IAI in the middle, the decisions that need an owner, a quote timeline, and one hub per building.
+/* IAI Home, build 4: a map with IAI in the middle, the decisions that need an owner, a quote timeline, and one hub per building.
    Taps, notes and the loaded file are kept on this phone only.
    The only request this page makes is for its own version.json, so the phone knows when a new build is ready. */
 (function () {
   'use strict';
-  var BUILD = 3, CEILING = 200, $ = function (i) { return document.getElementById(i); }, app = $('app'), toastTimer = 0, blocked = false;
+  var BUILD = 4, CEILING = 200, $ = function (i) { return document.getElementById(i); }, app = $('app'), toastTimer = 0, blocked = false;
   var X = IAIData, E = X.E, L = X.L, get = X.get, put = function (k, v) { if (!X.put(k, v)) blocked = true; }, usd = X.usd, short = X.short, days = X.days, many = X.many, clean = X.clean, today = X.today, left = X.left, age = X.age, date = X.date;
 
   var D = clean(get('data')) || clean(DEMO), st, notes = L(get('notes'), 200), sheet = null, look = get('look') === 'light' ? 'light' : 'dark', from = null, flew = '';
@@ -108,7 +108,7 @@
     }[on];
     var say = q.after && st.done[q.id] === 'a' ? q.after : q.text, step = w ? 3 : q.state === 'ready' ? 1 : 2, act = wait ? B(E(q.first || c.ask), 'jump', q.id, 'pri') : q.hold ? '<p class="late" style="font-weight:600">' + E(q.hold) + '. So there’s no one-tap call here.</p>' : q.tel ? '<a class="btn pri" href="tel:+1' + q.tel + '">' + icon('phone') + E(q.call || 'Call ' + (q.telOf || 'the building')) + '</a>' : B(icon('phone') + E(q.call || 'Call'), 'nocall', '', 'pri');
     return '<div class="sheet" data-do="shut"><section class="bc" role="dialog" aria-modal="true" aria-label="' + E(q.name) + '"><div class="sh"><h2>' + E(q.name) + '<small>' + E([q.place, q.owner + '’s'].filter(Boolean).join('. ')) + '</small></h2><button type="button" data-do="shut">Close</button></div>' + IAIMap.html({ k: 'iai', name: q.name, pic: dusk(q) }, kids, E, icon, true) +
-      '<div class="bd"><div class="tr">' + ['Find', 'Reach', 'Quote', 'Win', 'Work', 'Paid'].map(function (t, i) { return '<div class="' + (i < step ? 'ok' : i === step ? 'at' : '') + '">' + t + '</div>'; }).join('') + '</div><div class="fac k-' + F[0] + '"><h3>' + F[1] + '</h3>' + F[2] + '</div>' + (say ? '<p style="margin-top:14px">' + E(say) + '</p>' : '') + '<div class="go">' + act + '</div></div></section></div>';
+      '<div class="bd"><div class="tr">' + ['Find', 'Reach', 'Quote', 'Win', 'Work', 'Paid'].map(function (t, i) { return '<div class="' + (i < step ? 'ok' : i === step ? 'at' : '') + '">' + t + '</div>'; }).join('') + '</div><div class="fac k-' + F[0] + '"><h3>' + F[1] + '</h3>' + F[2] + '</div>' + (say ? '<p style="margin-top:14px">' + E(say) + '</p>' : '') + '<div class="go">' + act + '</div><a class="btn out" style="margin-top:10px" href="job/#' + encodeURIComponent(q.id) + '">Walk this job, start to finish</a></div></section></div>';
   }
 
   /* ---------- frame ---------- */

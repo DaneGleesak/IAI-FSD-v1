@@ -1,7 +1,7 @@
 /* DEMO DATA. Every building, person and price here is invented. Real data is loaded from a file and stays on the phone.
    ends = days from today until the quote runs out, sent = days since it went out. */
 var DEMO = {
-  kind: 'iai-home', v: 2, demo: true, as_of: '', owners: ['Sam', 'Alex', 'Pat'], band: { won: '$40k', collected: '$25k' },
+  kind: 'iai-home', v: 2, demo: true, as_of: '', owners: ['Sam', 'Alex', 'Pat'], band: { won: '$40k', collected: '$25k' }, process: { wind: 15, gust: 20, rain: 30, water: 100, deposit: 50, net: 10, from: 'Made-up terms' },
   cards: [
     { id: 'd1', owner: 'Sam', name: 'Sample Tower', place: 'Demoville', short: 'Wash or inspect?', ask: 'Wash or inspection?', why: 'It’s 340 ft, over the 200 ft ceiling. But a window quote is already out at $16,000 a cleaning.', a: 'Switch to inspection', b: 'Keep washing', da: 'Sample Tower is now an inspection. Nothing was sent.', db: 'Sample Tower stays a wash quote.' },
     { id: 'd2', owner: 'Sam', name: 'Example Arms', place: 'Mocktown', short: 'Okay the quote', ask: 'Okay the new quote?', why: '$12,000 for windows and facade. The old quote ran out. Two prices are on file for windows alone.', choices: [['price', 'Windows', '$5,000', '$6,000'], ['to', 'Goes to', 'Manager', 'Owner']], a: 'Okay the quote', b: 'Not yet', later: true, da: 'The quote is okayed. It’s held until you say send.' },
@@ -20,7 +20,10 @@ var DEMO = {
     { id: 'd8', name: 'Invented Inn', place: 'Testburg', area: 'Testburg', owner: 'Alex', amount: 5200, state: 'open', sent: 88, who: 'Casey Example', floors: 6, feet: 70 },
     { id: 'd9', name: 'Pretend Plaza', place: 'Demo Beach', area: 'Demo Coast', owner: 'Pat', amount: 31000, state: 'open', sent: 52, who: 'Morgan Mock', floors: 11, feet: 128 },
     { id: 'd10', name: 'Nowhere Center', place: 'Farville', area: 'Far away', owner: 'Alex', amount: 39000, state: 'open', sent: 55, who: 'Avery Placeholder', note: 'A budget number, not a firm price.', soft: true },
-    { id: 'w1', name: 'Mock Plaza', place: 'Demoville', area: 'Demo City', owner: 'Alex', amount: 12000, state: 'won', floors: 9 },
+    { id: 'w1', name: 'Mock Plaza', place: 'Demoville', area: 'Demo City', owner: 'Alex', amount: 12000, state: 'won', floors: 14, feet: 140, company: 'Example Homes', who: 'Taylor Pretend', address: '9 Placeholder Rd',
+      job: { towers: [{ floors: 14, feet: 140 }, { floors: 11 }], bridges: 2, alt: { feet: 171, from: 'old plans' }, near: { name: 'Sample Row', floors: 4 },
+        parts: [['glass', 'Tower glass', 'All the glass on both towers.'], ['balcony', 'Balconies', 'Balcony glass and handrails.'], ['bridge', 'Bridges', 'Both bridges, every side.'], ['lobby', 'Lobby', 'The ground floor and front doors.']],
+        steps: { find: { h: 'Two made-up towers.', p: '14 floors and 11, joined by two bridges.', done: true }, lead: { h: 'Example Homes runs it.', p: 'They run Sample Row next door too.', done: true }, reach: { h: 'Taylor Pretend.', p: 'The invented manager. Alex knows Taylor.', done: true }, meet: { h: 'No meeting on file.', p: 'If someone walked the site first, mark it.', done: '?' }, quote: { h: '$12,000 for one cleaning.', p: 'Tap a part to light it up.', done: true }, won: { h: 'Taylor said yes.', p: 'It was a phone call. Nothing signed is on file.', done: true } } } },
     { id: 'w2', name: 'Test House', place: 'Testburg', area: 'Testburg', owner: 'Alex', amount: 6000, state: 'won', floors: 7 },
     { id: 'w3', name: 'Sample Row', place: 'Mocktown', area: 'Demo City', owner: 'Sam', amount: 2000, state: 'won', floors: 4 }
   ]

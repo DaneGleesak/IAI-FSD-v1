@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-look="dark">
+<head>
+<meta charset="utf-8">
+<!-- Only this page's own files may run here, and it may contact nobody else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>IAI Job</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IAI Job">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0a0f2a">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="stylesheet" href="../city/city.css">
+<link rel="stylesheet" href="job.css">
+</head>
+<body>
+<canvas id="c" aria-label="One building in 3D, taken through all twelve steps of a job. The buttons below move from step to step."></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="ui"></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<input id="file" type="file" accept=".json,application/json" tabindex="-1" aria-label="Choose your data file">
+<script src="../demo.js"></script>
+<script src="../data.js"></script>
+<script src="../city/gl.js"></script>
+<script src="scene.js"></script>
+<script src="job.js"></script>
+</body>
+</html>

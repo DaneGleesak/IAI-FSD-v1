@@ -9,6 +9,14 @@ var IAIData = (function () {
 
   /* ---------- the file: only ever read as plain text and numbers ---------- */
   var when = function (v) { return typeof v === 'number' && isFinite(v) ? Math.round(v) : /^\d{4}-\d\d-\d\d$/.test(v) ? v : null; };
+  /* One job's own story: its shape, what is on file for each step, and what is still to do. All of it is plain text and numbers from the file. */
+  var F = function (n, m) { return typeof n === 'number' && isFinite(n) && n > 0 ? Math.min(m, n) : 0; }, STEP = ['find', 'lead', 'reach', 'meet', 'quote', 'won', 'plan', 'date', 'crew', 'done', 'bill', 'paid'];
+  function process(p) { p = p || {}; return { wind: F(p.wind, 60), gust: F(p.gust, 80), rain: F(p.rain, 100), water: F(p.water, 2000), deposit: F(p.deposit, 100), net: F(p.net, 180), from: S(p.from, 140) }; }
+  function job(j) {
+    if (!j || typeof j !== 'object') return null; var o = { towers: L(j.towers, 2).map(function (t) { return { floors: Math.min(60, N(t && t.floors)), feet: F(t && t.feet, 1500) }; }).filter(function (t) { return t.floors; }), bridges: Math.min(3, N(j.bridges)), alt: j.alt && F(j.alt.feet, 1500) ? { feet: F(j.alt.feet, 1500), from: S(j.alt.from, 40) } : null, near: j.near && N(j.near.floors) ? { name: S(j.near.name, 30), floors: Math.min(40, N(j.near.floors)) } : null, parts: L(j.parts, 5).map(function (x) { return [['glass', 'balcony', 'bridge', 'lobby'].indexOf(x[0]) >= 0 ? x[0] : 'glass', S(x[1], 24), S(x[2], 160)]; }), steps: {}, todo: {}, msg: j.msg ? { to: S(j.msg.to, 30), t: S(j.msg.t, 900) } : null };
+    STEP.forEach(function (k) { var s = j.steps && j.steps[k], t = j.todo && j.todo[k]; if (s) o.steps[k] = { h: S(s.h, 60), p: S(s.p, 260), src: S(s.src, 160), when: S(s.when, 24), done: s.done === true ? true : s.done === false ? false : s.done === '?' ? '?' : null }; if (Array.isArray(t)) o.todo[k] = L(t, 10).map(function (x) { return { id: S(x.id, 20), t: S(x.t, 70), who: S(x.who, 24), note: S(x.note, 220), kind: x.kind === 'height' || x.kind === 'date' ? x.kind : 'check', extra: x.extra === true }; }).filter(function (x) { return x.id && x.t; }); });
+    return o;
+  }
   function clean(d) {
     if (!d || d.kind !== 'iai-home' || !Array.isArray(d.cards) || !(Array.isArray(d.quotes) || Array.isArray(d.clocks))) return null;
     var owners = L(d.owners, 3).map(function (o) { return S(o, 14); }).filter(Boolean), b = d.band || {}; if (!owners.length) return null;
@@ -16,9 +24,9 @@ var IAIData = (function () {
     var old = !Array.isArray(d.quotes), rows = old ? d.clocks.concat(cards.filter(function (c) { return c.floors && !d.clocks.some(function (k) { return k && k.id === c.id; }); })) : d.quotes; // build 1 files still open
     var quotes = L(rows, 1000).map(function (q) {
       q = q || {}; var c = old && cards.filter(function (x) { return x.id === q.id; })[0] || {}, m = /^\$([\d,]+)$/.exec(old && (q.amount || q.short) || '');
-      return { id: S(q.id, 40), name: S(q.name, 80), nick: S(q.nick, 26), place: S(q.place || c.place, 40), area: S(q.area, 24), owner: owners.indexOf(q.owner || c.owner) >= 0 ? q.owner || c.owner : owners[0], amount: old ? m ? +m[1].replace(/,/g, '') : 0 : N(q.amount), state: q.state === 'won' || q.state === 'ready' ? q.state : 'open', sent: when(q.sent), ends: when(q.ends != null ? q.ends : q.days), floors: Math.min(60, N(q.floors)), feet: Math.min(1500, N(q.feet || c.feet)), company: S(q.company, 80), who: S(q.who, 50), address: S(q.address, 120), tel: S(q.tel, 20).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''), telOf: S(q.telOf, 30), text: S(q.text, 220), after: S(q.after, 220), call: S(q.call, 28), first: S(q.first, 40), note: S(q.note, 200), soft: q.soft === true, hold: S(q.hold, 80) };
+      return { id: S(q.id, 40), name: S(q.name, 80), nick: S(q.nick, 26), place: S(q.place || c.place, 40), area: S(q.area, 24), owner: owners.indexOf(q.owner || c.owner) >= 0 ? q.owner || c.owner : owners[0], amount: old ? m ? +m[1].replace(/,/g, '') : 0 : N(q.amount), state: q.state === 'won' || q.state === 'ready' ? q.state : 'open', sent: when(q.sent), ends: when(q.ends != null ? q.ends : q.days), floors: Math.min(60, N(q.floors)), feet: Math.min(1500, N(q.feet || c.feet)), company: S(q.company, 80), who: S(q.who, 50), address: S(q.address, 120), tel: S(q.tel, 20).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''), telOf: S(q.telOf, 30), text: S(q.text, 220), after: S(q.after, 220), call: S(q.call, 28), first: S(q.first, 40), note: S(q.note, 200), soft: q.soft === true, hold: S(q.hold, 80), job: job(q.job) };
     }).filter(function (q) { return q.id && q.name; });
-    return { demo: d.demo === true, old: old, as_of: S(d.as_of, 60), owners: owners, band: { won: S(b.won, 8), collected: S(b.collected, 8) }, cards: cards, quotes: quotes };
+    return { demo: d.demo === true, old: old, as_of: S(d.as_of, 60), owners: owners, band: { won: S(b.won, 8), collected: S(b.collected, 8) }, cards: cards, quotes: quotes, process: process(d.process) };
   }
 
   /* ---------- dates ---------- */
