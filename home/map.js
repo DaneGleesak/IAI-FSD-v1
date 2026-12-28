@@ -17,7 +17,7 @@ var IAIMap = (function () {
     }).join('');
     return '<div class="map" style="height:' + p.H + 'px;width:' + W + 'px;margin-left:calc(50% - ' + W / 2 + 'px)"><svg viewBox="0 0 ' + W + ' ' + p.H + '" aria-hidden="true">' + lines + '</svg>' +
       l.map(function (k, i) { return '<button type="button" class="nd k-' + k.k + (k.act === 'bcard' || k.act === 'jump' ? ' rec' : '') + '"' + (k.act === 'facet' ? ' aria-pressed="' + !!k.on + '"' : '') + ' style="' + box(p.at[i][0], p.at[i][1], p.d) + '" data-do="' + k.act + '" data-a="' + esc(k.arg) + '" aria-label="' + esc(k.name + (k.big ? ', ' + k.big : '') + (k.late ? ', ' + k.late + ' late' : '')) + '">' + (k.icon ? icon(k.icon) : '') + (k.big && !k.icon ? '<em class="num">' + esc(k.big) + '</em>' : '') + '<span>' + esc(k.nick || k.name) + '</span>' + (k.icon && k.big ? '<small class="num">' + esc(k.big) + '</small>' : '') + (k.late ? '<i class="num">' + k.late + '</i>' : '') + '</button>'; }).join('') +
-      (hub.pic ? '<div class="nd hub pic k-' + hub.k + '" style="' + box(p.x, p.y, p.hub) + '">' + hub.pic + '</div>' :
+      (hub.pic ? '<' + (hub.href ? 'a href="' + hub.href + '"' : 'div') + ' class="nd hub pic k-' + hub.k + '" style="' + box(p.x, p.y, p.hub) + '">' + hub.pic + '</' + (hub.href ? 'a' : 'div') + '>' :
         '<button type="button" class="nd hub k-' + hub.k + '" style="' + box(p.x, p.y, p.hub) + '" data-do="up" aria-label="' + esc(hub.name) + ', tap to go back">' + (hub.icon ? icon(hub.icon) : '') + '<span>' + esc(hub.nick || hub.name) + '</span><small>‹ Back</small></button>') + '</div>';
   }
   /* from: where the tapped circle was on screen. It glides to the middle and its own circles open out from there. */

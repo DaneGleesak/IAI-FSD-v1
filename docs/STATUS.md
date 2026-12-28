@@ -60,6 +60,7 @@ A separate page for the owner to open on his phone and critique. It does not tou
 - ✅ Money: open counts only the biggest quote on each building, and says how much of it is budget numbers.
 - ✅ Search across buildings, people, cities and owners.
 - ✅ Files made for build 1 still open.
+- ✅ City (`/home/city/`): every building with a quote drawn in 3D, one row of windows per floor on file, height from the record. Red beam: past its end date. Gold beam: waiting on an owner. Glass outline: no floors on file. Unlit blocks are scenery. Choosing a building over 200 ft marks the ceiling. Plain WebGL2 in `gl.js`, no libraries. Reads the same file as the app through `home/data.js`, makes no requests, and shows a plain message on a phone that can't draw it.
 - ✅ Critique: notes and a grade, copied out as text to paste to Claude. A new build number in `home/version.json` and `home/home.js` tells the phone to refresh.
 - ✅ Load my data: reads one file the owner picks. It is kept in this browser under `iai-home-v1-*`, is never sent anywhere, and Remove my data deletes it. It is **not** part of the main app's backup, because the file itself is the backup.
 - ✅ Locked to its own code: the page refuses outside scripts and outside requests, including the feedback tool Netlify adds to preview links.
