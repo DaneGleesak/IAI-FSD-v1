@@ -9,6 +9,9 @@ const read = f=>fs.readFileSync(path.join(root,f),'utf8');
 t.eq(JSON.parse(read('home/version.json')).build, +read('home/home.js').match(/BUILD = (\d+)/)[1], 'version.json and home.js agree on the build number');
 t.ok(/cp -R js icons home dist\//.test(read('netlify.toml')), 'Netlify copies the home folder');
 t.ok(/includes\('\/home\/'\)\) return/.test(read('sw.js')), 'the main app\'s service worker leaves /home/ alone');
+const csp = (read('home/index.html').match(/Content-Security-Policy" content="([^"]+)"/)||[])[1]||'';
+t.ok(/default-src 'none'/.test(csp) && /script-src 'self';/.test(csp) && /connect-src 'self';/.test(csp), 'the page may only run its own code and contact its own address');
+t.ok(csp && read('netlify.toml').includes('Content-Security-Policy = "'+csp+'"'), 'Netlify sends the same rule');
 const pad = n=>String(n).padStart(2,'0'), ymd = d=>{ const x=new Date(); x.setDate(x.getDate()+d); return x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()); };
 const FILE = { kind:'iai-home', v:1, demo:false, as_of:'Jan 1, checked again Jan 10', owners:['Uno','Dos'], band:{open:'9',won:'$9k',collected:'$1k'}, undated:{count:2,total:'$99'},
   cards:[{id:'t1',owner:'Uno',name:'<img src=x onerror=window.bad=1>',place:'Nowhere',short:'Go',floors:10,feet:150,ask:'Ask?',why:'Why.',a:'Yes',b:'No',da:'Done a.',db:'Done b.'},{id:'t2',owner:'Dos',name:'Paper Block',place:'Nowhere',short:'Price',floors:6,ask:'Price?',why:'None on file.',price:true,drop:true,a:'Save my price',b:'Let it go',da:'Saved.',db:'Closed.'}],
@@ -33,6 +36,9 @@ const FILE = { kind:'iai-home', v:1, demo:false, as_of:'Jan 1, checked again Jan
     await tap('#say'); await page.waitForSelector('#txt'); await fit('critique'); await tap('[data-do=grade][data-a="7"]'); await page.fill('#txt','Make the red calmer'); await tap('[data-do=keep]'); await tap('[data-do=copy]'); await page.waitForTimeout(80);
     const clip = await page.evaluate(()=>navigator.clipboard.readText()); t.ok(/build 1\. My grade: 7 out of 10/.test(clip) && /1\. Make the red calmer \(Build 1, Sam/.test(clip), w+': notes and grade copy out');
     await page.screenshot({path:path.join(OUT,'home-critique-'+w+'.png')}); await tap('section [data-do=shut]'); t.eq(await page.locator('.sheet').count(),0, w+': the sheet closes');
+    /* an outside script or message is refused, even if something adds one to the page */
+    const refused = await page.evaluate(async()=>{ const s = await new Promise(r=>{ const x=document.createElement('script'); x.src='https://example.com/x.js'; x.onload=()=>r(false); x.onerror=()=>r(true); document.body.appendChild(x); }); let f=false; try{ await fetch('https://example.com/',{method:'POST',body:'x'}); }catch(e){ f=true; } return s&&f; });
+    t.ok(refused, w+': outside scripts and messages are refused'); errs.splice(0, errs.length, ...errs.filter(e=>!/Content Security Policy|example\.com/.test(e)));
     /* his own file */
     const put = async (name,s)=>{ await page.setInputFiles('#file',{name,mimeType:'application/json',buffer:Buffer.from(s)}); await page.waitForTimeout(120); };
     await put('wrong.json','{"kind":"other"}'); t.ok(/Nothing changed/.test(await txt('#toast')) && /Demo data/.test(await txt('.pill')), w+': a wrong file changes nothing'); await put('broken.json','{oops'); t.ok(/Demo data/.test(await txt('.pill')), w+': a broken file changes nothing');

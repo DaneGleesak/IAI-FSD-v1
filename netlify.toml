@@ -10,6 +10,7 @@
   [headers.values]
     Cache-Control = "no-cache"
     X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
 
 # Always check for a fresh service worker so phones pick up new versions.
 [[headers]]
