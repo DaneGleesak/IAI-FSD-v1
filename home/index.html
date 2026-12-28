@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-look="dark">
 <head>
 <meta charset="utf-8">
 <!-- Only this page's own files may run here, and it may contact nobody else. This also keeps out the feedback tool Netlify adds to preview links. -->
@@ -10,18 +10,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="IAI Home">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#060c20">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="home.css">
 </head>
 <body>
+<div class="sky" aria-hidden="true"></div>
 <div id="app"><p class="wait">Opening</p></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <input id="file" type="file" accept=".json,application/json" tabindex="-1" aria-label="Choose your data file">
 <script src="demo.js"></script>
+<script src="map.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

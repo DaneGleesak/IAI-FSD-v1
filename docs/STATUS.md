@@ -53,12 +53,17 @@ Legend: ✅ working and covered by a test · 🟡 working, partly simulated or l
 
 A separate page for the owner to open on his phone and critique. It does not touch the main app's saved data and is not linked from it.
 
-- ✅ Needs you: one open card per owner, decide, undo, and gates (no price, no save; both picks before a quote can be okayed). Taps are practice: they change nothing else and send nothing.
-- ✅ Save now / Push now: quote clocks counted from each end date.
+- ✅ Map: IAI in the middle, six branches, tap to go deeper, down to one hub per building. Moving dots only run toward something late or waiting.
+- ✅ Two looks, dark glow and bright white, one tap apart. Color key: blue quotes, pink customers, orange operations, purple money, teal territory, gold needs a person, red late.
+- ✅ Needs you: one open card per owner in a color stack, decide, undo, and gates (no price, no save; both picks before a quote can be okayed). Decisions are practice: they change nothing else and send nothing.
+- ✅ Quotes: one line per quote, from the day it went out to its end date, red once it has run out.
+- ✅ Money: open counts only the biggest quote on each building, and says how much of it is budget numbers.
+- ✅ Search across buildings, people, cities and owners.
+- ✅ Files made for build 1 still open.
 - ✅ Critique: notes and a grade, copied out as text to paste to Claude. A new build number in `home/version.json` and `home/home.js` tells the phone to refresh.
 - ✅ Load my data: reads one file the owner picks. It is kept in this browser under `iai-home-v1-*`, is never sent anywhere, and Remove my data deletes it. It is **not** part of the main app's backup, because the file itself is the backup.
 - ✅ Locked to its own code: the page refuses outside scripts and outside requests, including the feedback tool Netlify adds to preview links.
-- ⬜ Browse, Scan, Money and Agents tabs (each says it isn't built yet).
+- ⬜ Agents, photos, the street map, adding a quote. `home/hub.jpg` is cut from the owner's own artwork.
 - ⬜ Not joined to the main app's records. Opens only with a connection.
 
 ## Needs review
