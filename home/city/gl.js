@@ -125,6 +125,7 @@ var CityGL = (function () {
     function drop(o) { if (!o) return; gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); if (o.d) gl.deleteRenderbuffer(o.d); }
     function size(w, h) {
       if (w === W && h === H) return; W = w; H = h; canvas.width = w; canvas.height = h; if (T) { drop(T.main); drop(T.ref); T.mip.forEach(drop); if (T.msF) { gl.deleteFramebuffer(T.msF); gl.deleteRenderbuffer(T.msC); gl.deleteRenderbuffer(T.msD); } }
+      while (gl.getError() && !gl.isContextLost()) { /* start from a clean slate */ }
       T = { main: target(w, h, !SAMPLES), ref: target(Math.max(2, w >> 1), Math.max(2, h >> 1), true), mip: [], msF: null };
       if (SAMPLES) { T.msF = gl.createFramebuffer(); T.msC = gl.createRenderbuffer(); T.msD = gl.createRenderbuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, T.msF); gl.bindRenderbuffer(gl.RENDERBUFFER, T.msC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMPLES, FMT, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, T.msC); gl.bindRenderbuffer(gl.RENDERBUFFER, T.msD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, SAMPLES, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, T.msD);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { SAMPLES = 0; W = 0; gl.deleteFramebuffer(T.msF); T.msF = null; return size(w, h); } }
@@ -168,7 +169,11 @@ var CityGL = (function () {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(P.post.p); u = P.post.u; gl.bindTexture(gl.TEXTURE_2D, T.main.t); gl.uniform1i(u.uT, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.mip[0].t); gl.uniform1i(u.uB, 1); gl.uniform1f(u.uLook, s.look); gl.uniform1f(u.uTime, s.time); if (u.uRes) gl.uniform2f(u.uRes, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3);
       return VP;
     }
-    return { gl: gl, size: size, boxes: boxes, fx: function (d, flat) { fx(d); nRef = flat; }, ground: ground, frame: frame, dirty: function () { shDirty = true; }, samples: SAMPLES };
+    /* Some phones say yes to an effect and then draw nothing. Look at one column of the finished picture to be sure. */
+    function drew() { var d = new Uint8Array(4 * H), lo = 255, hi = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(W >> 1, 0, 1, H, gl.RGBA, gl.UNSIGNED_BYTE, d); for (var i = 0; i < d.length; i += 4) { var v = Math.max(d[i], d[i + 1], d[i + 2]); lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo > 14; }
+    /* Ask for less: first without smooth edges, then without the extra brightness range. False when there is nothing left to give up. */
+    function simpler() { var w = W, h = H; if (SAMPLES) SAMPLES = 0; else if (FMT !== gl.RGBA8) { FMT = gl.RGBA8; TYPE = gl.UNSIGNED_BYTE; } else return false; W = 0; size(w, h); shDirty = true; return true; }
+    return { drew: drew, simpler: simpler, plain: function () { return FMT === gl.RGBA8; }, gl: gl, size: size, boxes: boxes, fx: function (d, flat) { fx(d); nRef = flat; }, ground: ground, frame: frame, dirty: function () { shDirty = true; }, samples: SAMPLES };
   }
   return { create: create, norm: norm };
 })();
