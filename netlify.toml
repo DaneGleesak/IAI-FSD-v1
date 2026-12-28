@@ -2,7 +2,14 @@
 # so docs/ and tests/ are never served publicly.
 [build]
   publish = "dist"
-  command = "rm -rf dist && mkdir -p dist && cp index.html styles.css sw.js manifest.json dist/ && cp -R js icons dist/"
+  command = "rm -rf dist && mkdir -p dist && cp index.html styles.css sw.js manifest.json dist/ && cp -R js icons home dist/"
+
+# The Home screen under review: phones always get the newest build, and search engines stay out.
+[[headers]]
+  for = "/home/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+    X-Robots-Tag = "noindex, nofollow"
 
 # Always check for a fresh service worker so phones pick up new versions.
 [[headers]]

@@ -74,6 +74,7 @@ js/work.js       updates, calls, tasks, stages, contacts, quote, email
 js/leads.js      Leads tab + Property Intelligence
 js/territory.js  Territory Map
 js/dashboard.js  js/pipeline.js  js/settings.js  js/app.js
+home/            the new Home screen under review, on its own at /home/ (invented buildings only)
 tests/           automated checks      docs/   status, data model, review guide
 netlify.toml     static deploy (copies only the app files)
 ```

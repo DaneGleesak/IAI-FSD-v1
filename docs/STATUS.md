@@ -49,6 +49,17 @@ Legend: ✅ working and covered by a test · 🟡 working, partly simulated or l
 - ⬜ Voice notes (the quick-action button area is Call / Navigate / Note / Photo)
 - ⬜ CI workflow (tests run locally with `sh tests/run-all.sh`)
 
+## Under review: the Home screen (`/home/`)
+
+A separate page for the owner to open on his phone and critique. It does not touch the main app's saved data and is not linked from it.
+
+- ✅ Needs you: one open card per owner, decide, undo, and gates (no price, no save; both picks before a quote can be okayed). Taps are practice: they change nothing else and send nothing.
+- ✅ Save now / Push now: quote clocks counted from each end date.
+- ✅ Critique: notes and a grade, copied out as text to paste to Claude. A new build number in `home/version.json` and `home/home.js` tells the phone to refresh.
+- ✅ Load my data: reads one file the owner picks. It is kept in this browser under `iai-home-v1-*`, is never sent anywhere, and Remove my data deletes it. It is **not** part of the main app's backup, because the file itself is the backup.
+- ⬜ Browse, Scan, Money and Agents tabs (each says it isn't built yet).
+- ⬜ Not joined to the main app's records. Opens only with a connection.
+
 ## Needs review
 
 1. **Real iPhone pass**: Safari and home-screen mode, safe areas, keyboard behaviour in dialogs, `mailto:` hand-off, Apple Maps links, photo picker.
