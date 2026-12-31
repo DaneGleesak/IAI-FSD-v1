@@ -49,6 +49,25 @@ Legend: ✅ working and covered by a test · 🟡 working, partly simulated or l
 - ⬜ Voice notes (the quick-action button area is Call / Navigate / Note / Photo)
 - ⬜ CI workflow (tests run locally with `sh tests/run-all.sh`)
 
+## Under review: the Home screen (`/home/`)
+
+A separate page for the owner to open on his phone and critique. It does not touch the main app's saved data and is not linked from it.
+
+- ✅ Map: IAI in the middle, six branches, tap to go deeper, down to one hub per building. Moving dots only run toward something late or waiting.
+- ✅ Two looks, dark glow and bright white, one tap apart. Color key: blue quotes, pink customers, orange operations, purple money, teal territory, gold needs a person, red late.
+- ✅ Needs you: one open card per owner in a color stack, decide, undo, and gates (no price, no save; both picks before a quote can be okayed). Decisions are practice: they change nothing else and send nothing.
+- ✅ Quotes: one line per quote, from the day it went out to its end date, red once it has run out.
+- ✅ Money: open counts only the biggest quote on each building, and says how much of it is budget numbers.
+- ✅ Search across buildings, people, cities and owners.
+- ✅ Files made for build 1 still open.
+- ✅ City (`/home/city/`): every building with a quote drawn in 3D, one row of windows per floor on file, height from the record. Red beam: past its end date. Gold beam: waiting on an owner. Glass outline: no floors on file. Unlit blocks are scenery. Choosing a building over 200 ft marks the ceiling. Plain WebGL2 in `gl.js`, no libraries. Reads the same file as the app through `home/data.js`, makes no requests, and steps down to a simpler picture if a phone draws nothing. A phone with no 3D (iPhones before iOS 15) gets a still picture and a plain reason. Not yet run on a real iPhone.
+- ✅ One job, start to finish (`/home/job/`): twelve steps from Find to Paid by check, acted out on a 3D model drawn from floors and feet. Past steps show what is on file; steps ahead are marked as a preview and tick in order. The measured height comes first, and anything over 200 ft stops the job. Ticks, height and date stay on the phone; two buttons copy text and nothing sends. A quote's `job` and the file's `process` are optional, so older files still open. Not yet run on a real iPhone.
+- ✅ Critique: notes and a grade, copied out as text to paste to Claude. A new build number in `home/version.json` and `home/home.js` tells the phone to refresh.
+- ✅ Load my data: reads one file the owner picks. It is kept in this browser under `iai-home-v1-*`, is never sent anywhere, and Remove my data deletes it. It is **not** part of the main app's backup, because the file itself is the backup.
+- ✅ Locked to its own code: the page refuses outside scripts and outside requests, including the feedback tool Netlify adds to preview links.
+- ⬜ Agents, photos, the street map, adding a quote. `home/hub.jpg` is cut from the owner's own artwork.
+- ⬜ Not joined to the main app's records. Opens only with a connection.
+
 ## Needs review
 
 1. **Real iPhone pass**: Safari and home-screen mode, safe areas, keyboard behaviour in dialogs, `mailto:` hand-off, Apple Maps links, photo picker.

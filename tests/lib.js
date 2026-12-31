@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const MIME = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
 function serve(root, port){
   const srv = http.createServer((q,s)=>{
-    let p = decodeURIComponent(q.url.split('?')[0]); if(p==='/') p='/index.html';
+    let p = decodeURIComponent(q.url.split('?')[0]); if(p.endsWith('/')) p+='index.html';
     const f = path.join(root, p);
     if(!f.startsWith(path.resolve(root))){ s.writeHead(403); s.end(); return; }
     fs.readFile(f,(e,b)=>{ if(e){ s.writeHead(404); s.end(); return; } s.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'}); s.end(b); });
